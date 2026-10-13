@@ -25,7 +25,7 @@ const NETCASTKEY_PATH: &str = "./netcast.key";
 
 // }
 
-
+#[derive(Debug)]
 pub struct OwnPeerHello {
     pub_key: [u8; 32],
     private_eph: EphemeralPrivateKey,

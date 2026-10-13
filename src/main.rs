@@ -7,6 +7,7 @@ mod ui;
 use log::{error, warn, info, debug, trace};
 use rand;
 use env_logger::{Builder, Env, WriteStyle};
+use ring::signature::KeyPair;
 use std::time;
 use std::sync::Arc;
 
@@ -15,7 +16,7 @@ use ui::DaemonEther;
 use discovery::BeaconEther;
 use discovery::packet::{NCNRPPacket, ResponsePayload};
 
-use crypto::OwnSecret;
+use crypto::{OwnSecret, OwnPeerHello, ComePeerHello};
 
 use tokio::net::{UnixListener, UnixStream};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -38,6 +39,16 @@ async fn main() {
 
     let secret = OwnSecret::new().await.unwrap();
     debug!("Pub Key: {:?}, private {:?}", secret.get_pub_key_hash().await, secret.get_key_pair().await);
+
+    let own_pub_key = secret.get_key_pair().await.public_key().as_ref().try_into().unwrap();
+
+    let a = OwnPeerHello::new(own_pub_key).await.unwrap();
+    let b = a.serialize(secret.get_key_pair().await).await.unwrap();
+    debug!("A: {:?} and serialized: {:?}", a, b);
+    let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &own_pub_key).await.unwrap();
+    debug!("Gotted ephemer: {:?}", c);
+    let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &[0u8;32]).await.unwrap();
+
 
     // ######################
     // # Network ether init #
