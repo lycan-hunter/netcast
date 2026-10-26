@@ -21,9 +21,6 @@ use ring::digest;
 
 const NETCASTKEY_PATH: &str = "./netcast.key";
 
-// pub async fn verify_sign(message: &[u8], sign_bytes: &[u8]) -> Result<bool, _> {
-
-// }
 
 #[derive(Debug)]
 pub struct OwnPeerHello {

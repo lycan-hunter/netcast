@@ -17,3 +17,4 @@ bincode = "1.3"
 unix-ancillary = { version = "0.6", features = ["tokio"] }
 ring = "0.17.14"
 toml = "1.1.8"
+sendfd = "0.4.5"

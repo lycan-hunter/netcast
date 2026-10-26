@@ -82,6 +82,13 @@ impl NCNRPPacket {
             _ => Err(io::Error::new(io::ErrorKind::InvalidData, "Unknown packet type")),
         }
     }
+
+    pub fn get_tcp_port(&self) -> Option<u16> {
+        match self {
+            NCNRPPacket::Response(rp) => Some(rp.tcp_port),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,6 +1,5 @@
 mod discovery;
 // mod crypto;
-mod channel;
 mod crypto;
 mod ui;
 
@@ -18,7 +17,7 @@ use discovery::packet::{NCNRPPacket, ResponsePayload};
 
 use crypto::{OwnSecret, OwnPeerHello, ComePeerHello};
 
-use tokio::net::{UnixListener, UnixStream};
+use tokio::net::{self, TcpListener, TcpSocket, TcpStream, UnixListener, UnixStream};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 // async fn handle_client(&uether) -> std::io::Result<()> {
@@ -38,16 +37,17 @@ async fn main() {
     // ############################
 
     let secret = OwnSecret::new().await.unwrap();
-    debug!("Pub Key: {:?}, private {:?}", secret.get_pub_key_hash().await, secret.get_key_pair().await);
 
-    let own_pub_key = secret.get_key_pair().await.public_key().as_ref().try_into().unwrap();
+    
+    // debug!("Pub Key: {:?}, private {:?}", secret.get_pub_key_hash().await, secret.get_key_pair().await);
+    // let own_pub_key = secret.get_key_pair().await.public_key().as_ref().try_into().unwrap();
 
-    let a = OwnPeerHello::new(own_pub_key).await.unwrap();
-    let b = a.serialize(secret.get_key_pair().await).await.unwrap();
-    debug!("A: {:?} and serialized: {:?}", a, b);
-    let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &own_pub_key).await.unwrap();
-    debug!("Gotted ephemer: {:?}", c);
-    let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &[0u8;32]).await.unwrap();
+    // let a = OwnPeerHello::new(own_pub_key).await.unwrap();
+    // let b = a.serialize(secret.get_key_pair().await).await.unwrap();
+    // debug!("A: {:?} and serialized: {:?}", a, b);
+    // let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &own_pub_key).await.unwrap();
+    // debug!("Gotted ephemer: {:?}", c);
+    // let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &[0u8;32]).await.unwrap();
 
 
     // ######################
@@ -188,6 +188,34 @@ async fn main() {
         }
         tokio::time::sleep(time::Duration::from_secs(3)).await;
     }
+
+
+    // ###########################
+    // # Connection handler init #
+    // ###########################
+    let network_ether_ns = network_ether.clone();
+    tokio::spawn(async move {
+        let ip_socket;
+        loop {
+            match tokio::net::TcpSocket::new_v4() {
+                Ok(sock) => {
+                    ip_socket = sock;
+                    break;
+                },
+                Err(msg) => error!("Failed to create network service's socket: '{}', retrying...", msg),
+            }
+
+            tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+        }
+
+        loop {
+            let netservice_port;
+            if let Some(port) = network_ether_ns.own_bp.get_tcp_port() {
+                netservice_port = port;
+            }
+        }
+
+    });
 
     let unix_ether_runner = unisock_ether.clone();
     tokio::spawn(async move {
