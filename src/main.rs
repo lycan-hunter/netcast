@@ -207,13 +207,21 @@ async fn main() {
 
             tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
         }
-
-        loop {
-            let netservice_port;
-            if let Some(port) = network_ether_ns.own_bp.get_tcp_port() {
-                netservice_port = port;
-            }
+        
+        let mut netservice_port = 31338;
+        if let Some(port) = network_ether_ns.own_bp.get_tcp_port() {
+            netservice_port = port;
         }
+        
+        loop {
+            if let Err(msg) = ip_socket.bind(format!("0.0.0.0:{}", netservice_port).parse().unwrap()) {
+                error!("Failed to bind network service's socket on '0.0.0.0:{}': {}, retrying...", netservice_port, msg);
+                tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+                continue;
+            }
+            break
+        }
+    
 
     });
 
