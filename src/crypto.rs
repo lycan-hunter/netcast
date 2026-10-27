@@ -138,4 +138,10 @@ impl OwnSecret {
     pub async fn get_pub_key_hash(&self) -> &[u8;32] {
         &self.pub_key_hash
     }
+    pub async fn get_pub_key(&self) -> [u8; 32] {
+        let public_key = self.key_pair.public_key().as_ref();
+        let mut pub_key_bytes = [0u8; 32];
+        pub_key_bytes.copy_from_slice(public_key);
+        pub_key_bytes
+    }
 }

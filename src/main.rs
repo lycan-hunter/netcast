@@ -20,6 +20,8 @@ use crypto::{OwnSecret, OwnPeerHello, ComePeerHello};
 use tokio::net::{self, TcpListener, TcpSocket, TcpStream, UnixListener, UnixStream};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+const NETCAST_VERSION: &str = "1.0";
+
 // async fn handle_client(&uether) -> std::io::Result<()> {
         
 
@@ -31,13 +33,6 @@ async fn main() {
         .format_module_path(false) 
         .write_style(WriteStyle::Auto) 
         .init();
-
-    // ############################
-    // # Cryptography module init #
-    // ############################
-
-    let secret = OwnSecret::new().await.unwrap();
-
     
     // debug!("Pub Key: {:?}, private {:?}", secret.get_pub_key_hash().await, secret.get_key_pair().await);
     // let own_pub_key = secret.get_key_pair().await.public_key().as_ref().try_into().unwrap();
@@ -49,6 +44,7 @@ async fn main() {
     // debug!("Gotted ephemer: {:?}", c);
     // let c = ComePeerHello::deserialize(b[..96].try_into().unwrap(), &[0u8;32]).await.unwrap();
 
+    let secret = Arc::new(OwnSecret::new().await.unwrap());
 
     // ######################
     // # Network ether init #
@@ -191,8 +187,9 @@ async fn main() {
 
 
     // ###########################
-    // # Connection handler init #
+    // # Connections handler init #
     // ###########################
+    let secret_ns = secret.clone();
     let network_ether_ns = network_ether.clone();
     tokio::spawn(async move {
         let ip_socket;
@@ -213,13 +210,53 @@ async fn main() {
             netservice_port = port;
         }
         
-        loop {
-            if let Err(msg) = ip_socket.bind(format!("0.0.0.0:{}", netservice_port).parse().unwrap()) {
-                error!("Failed to bind network service's socket on '0.0.0.0:{}': {}, retrying...", netservice_port, msg);
-                tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-                continue;
+        if let Err(msg) = ip_socket.bind(format!("0.0.0.0:{}", netservice_port).parse().unwrap()) {
+            error!("Failed to bind network service's socket on '0.0.0.0:{}': {}", netservice_port, msg);
+            return;
+        }
+        
+        
+        let tcp_listener = match ip_socket.listen(1024) {
+            Ok(listener) => listener,
+            Err(e) => {
+                error!("Failed to start network service's socket listener: {}", e);
+                return;
             }
-            break
+        };
+
+        debug!("Started TCP socket on '0.0.0.0:{}'", netservice_port);
+        let secret = OwnSecret::new().await.unwrap();
+        
+        loop {
+            match tcp_listener.accept().await {
+                Ok((tcp_stream, peer_addr)) => {
+                    info!("New connection from {}", peer_addr);
+                    let banner = format!("NetCast-Node-{}\n", NETCAST_VERSION);
+                    let mut byte_node_hello: Vec<u8> = vec![];
+                    byte_node_hello.extend_from_slice(banner.as_bytes());
+                    let own_node_hello = match OwnPeerHello::new(secret_ns.get_pub_key().await).await {
+                        Ok(own_peer_hello) => own_peer_hello,
+                        Err(msg) => {
+                            error!("Failed to construct own node hello message: {}. Connection will be dropped", msg);
+                            continue;
+                        },
+                    };
+                    let key_pair = secret_ns.get_key_pair().await;
+                    let serialized_own_node_hello = match own_node_hello.serialize(key_pair).await {
+                        Ok(bytes) => bytes,
+                        Err(msg) => {
+                            error!("Failed to serialize own node hello message: {}. Connection will be dropped", msg);
+                            continue;
+                        }
+                    };
+                    byte_node_hello.extend_from_slice(&serialized_own_node_hello);
+
+                    
+                }
+                Err(e) => {
+                    error!("Error accepting connection: {}", e);
+                }
+            }
         }
     
 
@@ -229,7 +266,7 @@ async fn main() {
     tokio::spawn(async move {
         unix_ether_runner.run_loop().await;
     });
-    debug!("NetCast's unix socket is up");
+    debug!("Unix socket is up");
 
     info!("NetCast Daemon is up!");
     
