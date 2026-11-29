@@ -2,3 +2,4 @@
 .DS_Store
 src/crypto_back.rs
 netcast.key
+.venv/
