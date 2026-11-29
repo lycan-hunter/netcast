@@ -6,3 +6,4 @@ netcast.key
 builder.sh
 dist/
 python/netcast_client.egg-info
+python/netcast_client/__pycache__/

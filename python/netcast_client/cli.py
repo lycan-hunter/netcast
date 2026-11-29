@@ -232,10 +232,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Trusted pub_key_hash (64-char hex, repeatable)",
     )
-
-    sub = parser.add_subparsers(dest="subcmd")
-    sub.add_parser("nodes", help="List discovered peers")
-
     parser.add_argument("peer", nargs="?", default=None, help="Peer pub_key_hash (64-char hex)")
     parser.add_argument("-l", "--listen", action="store_true", help="Listen for incoming connection")
     parser.add_argument(
@@ -243,19 +239,37 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Trust peer key automatically without prompt",
     )
-
     return parser
 
 
 def main() -> None:
+    argv = sys.argv[1:]
+    if argv and argv[0] == "nodes":
+        nodes_parser = argparse.ArgumentParser(prog="ncast nodes", description="List discovered peers")
+        nodes_parser.add_argument("--socket", default="/tmp/netcast.sock", help="Unix socket path")
+        nodes_parser.add_argument("--timeout", type=float, default=5.0, help="Control timeout in seconds")
+        nodes_parser.add_argument(
+            "--trusted",
+            action="append",
+            default=[],
+            help="Trusted pub_key_hash (64-char hex, repeatable)",
+        )
+        nodes_args = nodes_parser.parse_args(argv[1:])
+        try:
+            code = asyncio.run(cmd_nodes(nodes_args))
+        except KeyboardInterrupt:
+            _log("\n")
+            code = 130
+        except (NetCastError, ValueError, ConnectionError, OSError) as exc:
+            _log(f"[!] {exc}\n")
+            code = 1
+        sys.exit(code)
+
     parser = _build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
-        if args.subcmd == "nodes":
-            code = asyncio.run(cmd_nodes(args))
-        else:
-            code = asyncio.run(run_nc(args))
+        code = asyncio.run(run_nc(args))
     except KeyboardInterrupt:
         _log("\n")
         code = 130
@@ -264,7 +278,6 @@ def main() -> None:
         code = 1
 
     sys.exit(code)
-
-
+    
 if __name__ == "__main__":
     main()
