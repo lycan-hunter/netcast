@@ -1,20 +1,18 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "netcast-client"
 version = "0.1.0"
-description = "Async Python client for NetCast daemon over Unix domain socket"
-requires-python = ">=3.11"
+description = "CLI async client for NetCast daemon"
+readme = "README.md"
+requires-python = ">=3.10"
 dependencies = []
 
-[project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+[project.scripts]
+ncast = "netcast_client.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["netcast_client*"]
-
-[project.scripts]
-ncast = "netcast_client.cli:main"

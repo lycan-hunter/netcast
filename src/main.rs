@@ -21,7 +21,7 @@ use ui::DaemonEther;
 
 #[tokio::main]
 async fn main() {
-    Builder::from_env(Env::default().default_filter_or("debug"))
+    Builder::from_env(Env::default().default_filter_or("info"))
         .format_timestamp(None)
         .format_module_path(false)
         .write_style(WriteStyle::Auto)

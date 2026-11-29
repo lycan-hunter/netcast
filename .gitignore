@@ -3,3 +3,6 @@
 src/crypto_back.rs
 netcast.key
 .venv/
+builder.sh
+dist/
+python/netcast_client.egg-info
